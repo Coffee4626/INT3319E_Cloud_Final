@@ -525,7 +525,7 @@ function Infrastructure() {
       <div className="st-page-heading">
         <div>
           <div className="st-eyebrow">KHÁM PHÁ HẠ TẦNG</div>
-          <h1>Thấy cả hệ thống phía sau mô hình.</h1>
+          <h1>Hạ tầng phía sau mô hình.</h1>
           <p>
             Chuyển bài toán và giai đoạn để khám phá dữ liệu, tài nguyên tính toán và bản triển khai.
           </p>
@@ -554,6 +554,7 @@ function Infrastructure() {
           "Dự đoán",
         ].map((s, i) => (
           <button
+            aria-pressed={stage === i}
             className={stage === i ? "active" : ""}
             onClick={() => setStage(i)}
             key={s}
@@ -562,7 +563,7 @@ function Infrastructure() {
           </button>
         ))}
       </div>
-      <Architecture taskId={task.id} stage={stage} live />
+      <Architecture taskId={task.id} stage={stage} />
       <DataEvolution
         taskId={task.id}
         stage={stage < 2 ? stage : stage < 4 ? 1 : stage === 4 ? 2 : 3}
@@ -623,7 +624,8 @@ function Infrastructure() {
           </dl>
         </div>
       </div>
-      <div className="st-panel">
+      <details className="st-panel st-config-details">
+        <summary>Cấu hình AWS đã ghi nhận <span>Thông tin tham khảo · không phải trạng thái trực tiếp</span></summary>
         <div className="st-panel-head">
           <div>
             <h3>Trạng thái cấu hình AWS</h3>
@@ -690,7 +692,7 @@ function Infrastructure() {
           Huấn luyện và dự đoán ảnh chạy trên CPU m7i-flex.large. Chọn MobileNet, ResNet-18,
           U-Net hoặc DeepLabV3 MobileNet theo bài toán; không cần GPU cho các mô hình này.
         </p>
-      </div>
+      </details>
     </>
   );
 }

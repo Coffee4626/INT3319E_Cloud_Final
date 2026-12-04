@@ -1,3 +1,4 @@
+import { mergeRecords } from "./collections";
 import { useEffect, useState, useCallback } from "react";
 import {
   Activity,
@@ -112,7 +113,7 @@ export function CopyButton({
     </button>
   );
 }
-export function useCollection<T>(path: string) {
+export function useCollection<T extends { id: string }>(path: string) {
   const [items, setItems] = useState<T[]>([]),
     [cursor, setCursor] = useState<string | null>(null),
     [error, setError] = useState(""),
@@ -125,7 +126,7 @@ export function useCollection<T>(path: string) {
         const page = await api<Page<T>>(
           path + (next ? "?cursor=" + encodeURIComponent(next) : ""),
         );
-        setItems((old) => (next ? [...old, ...page.items] : page.items));
+        setItems((old) => (next ? mergeRecords(old, page.items) : mergeRecords([], page.items)));
         setCursor(page.cursor);
       } catch (e) {
         setError((e as Error).message);

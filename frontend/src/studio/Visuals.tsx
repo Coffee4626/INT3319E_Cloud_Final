@@ -475,12 +475,14 @@ export function Architecture({
         <span>
           <Cloud size={16} /> Luồng dữ liệu & tính toán
         </span>
-        <small>Kiến trúc AWS</small>
+        <small>Sơ đồ kiến trúc AWS</small>
       </div>
       <div className="st-flow">
         {nodes.map((n, i) => (
           <button
             key={n.name}
+            aria-pressed={selected === n.name}
+            data-service={["storage", "compute", "queue", "compute", "storage", "inference"][i]}
             className={`st-node ${i === stage ? "active" : ""} ${i < stage ? "done" : ""} ${selected === n.name ? "selected" : ""}`}
             onClick={() => setSelected(selected === n.name ? "" : n.name)}
             title={`Xem ${n.name}`}
@@ -490,7 +492,7 @@ export function Architecture({
             </span>
             <strong>{n.name}</strong>
             <small>{n.info}</small>
-            {i < stage && <Check size={12} className="st-node-check" />}
+            {live && i < stage && <Check size={12} className="st-node-check" />}
           </button>
         ))}
       </div>

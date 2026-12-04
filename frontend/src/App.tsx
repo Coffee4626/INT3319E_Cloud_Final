@@ -1,3 +1,4 @@
+import { mergeRecords } from "./studio/collections";
 import {
   useCallback,
   useEffect,
@@ -76,6 +77,7 @@ const statusLabel: Record<string, string> = {
   CANCELLED: "Đã hủy",
   READY: "Sẵn sàng",
   UPLOADING: "Chờ tải lên",
+  PROCESSING: "Đang xử lý",
   ACTIVE: "Hoạt động",
   REVOKED: "Đã thu hồi",
 };
@@ -171,7 +173,7 @@ function usePath() {
   };
   return [path, go] as const;
 }
-function useList<T>(path: string) {
+function useList<T extends { id: string }>(path: string) {
   const [items, setItems] = useState<T[]>([]),
     [cursor, setCursor] = useState<string | null>(null),
     [loading, setLoading] = useState(true),
@@ -181,7 +183,7 @@ function useList<T>(path: string) {
     setError("");
     try {
       const page = await api<Page<T>>(path);
-      setItems(page.items);
+      setItems(mergeRecords([], page.items));
       setCursor(page.cursor);
     } catch (e) {
       setError((e as Error).message);
@@ -197,7 +199,7 @@ function useList<T>(path: string) {
       const page = await api<Page<T>>(
         `${path}?cursor=${encodeURIComponent(cursor!)}`,
       );
-      setItems((old) => [...old, ...page.items]);
+      setItems((old) => mergeRecords(old, page.items));
       setCursor(page.cursor);
     } catch (e) {
       setError((e as Error).message);
@@ -991,9 +993,13 @@ function PreviewTable({ profile }: { profile: Profile }) {
 }
 function Datasets({ go }: { go: (p: string) => void }) {
   const list = useList<Dataset>("/datasets"),
+    [version, setVersion] = useState("source"),
+    [query, setQuery] = useState(""),
     [selected, setSelected] = useState<Dataset | null>(null),
     [error, setError] = useState("");
+  const visible = list.items.filter(d => (version === "all" || (version === "source" ? !d.source_id && !d.prepared : !!d.source_id || d.prepared)) && d.name.toLowerCase().includes(query.toLowerCase()));
   const inspect = async (d: Dataset) => {
+    setError("");
     try {
       setSelected(await api<Dataset>("/datasets/" + d.dataset_id));
     } catch (e) {
@@ -1014,6 +1020,14 @@ function Datasets({ go }: { go: (p: string) => void }) {
         }
       />
       <ErrorBox message={error || list.error} />
+      <div className="dataset-toolbar">
+        <div className="st-filters" aria-label="Phiên bản dữ liệu">
+          {[["source", "Bản gốc"], ["prepared", "Bản đã xử lý"], ["all", "Tất cả"]].map(([value, label]) => <button key={value} className={version === value ? "active" : ""} aria-pressed={version === value} onClick={() => setVersion(value)}>{label}</button>)}
+        </div>
+        <input aria-label="Tìm bộ dữ liệu" placeholder="Tìm theo tên bộ dữ liệu…" value={query} onChange={e => setQuery(e.target.value)} />
+        <Button kind="secondary" disabled={list.loading} onClick={() => void list.refresh()}><RefreshCw size={16} /> Làm mới</Button>
+      </div>
+      <p className="fine-print">Bản gốc và bản đã xử lý là các phiên bản riêng. Mỗi bản có mã định danh riêng; tên tệp có thể giống nhau.</p>
       {list.loading ? (
         <Loading />
       ) : !list.items.length ? (
@@ -1031,9 +1045,9 @@ function Datasets({ go }: { go: (p: string) => void }) {
         </div>
       ) : (
         <div className="dataset-grid">
-          {list.items.map((d) => (
+          {visible.map((d) => (
             <button
-              className="dataset-card"
+              className={`dataset-card ${d.source_id || d.prepared ? "prepared" : "source"}`}
               key={d.id}
               onClick={() => void inspect(d)}
             >
@@ -1042,16 +1056,18 @@ function Datasets({ go }: { go: (p: string) => void }) {
                   <FileSpreadsheet size={25} />
                 </span>
                 <span className={`small-tag ${d.prepared ? "green" : ""}`}>
-                  {d.prepared ? "ĐÃ XỬ LÝ" : "DỮ LIỆU GỐC"}
+                  {d.source_id || d.prepared ? "BẢN XỬ LÝ" : "BẢN GỐC"}
                 </span>
               </div>
               <h3>{d.name}</h3>
+              <small className="dataset-lineage">Mã: {d.dataset_id.slice(0, 8)}{d.source_id ? ` · Từ bản ${d.source_id.slice(0, 8)}` : " · Dữ liệu tải lên"}</small>
+              <Badge status={d.status} />
               <p>
                 {d.profile
                   ? d.profile.format === "image-zip"
                     ? `${fmt(d.profile.rows)} ảnh · ${d.profile.classes?.length || 0} lớp`
                     : `${fmt(d.profile.rows)} dòng · ${d.profile.columns.length} cột`
-                  : "Chưa hoàn tất tải lên"}
+                  : d.status === "PROCESSING" ? "Đang chuẩn bị dữ liệu…" : d.status === "FAILED" ? "Xử lý thất bại" : "Chưa hoàn tất tải lên"}
               </p>
               <div className="dataset-card-footer">
                 <span>{date(d.created_at)}</span>
@@ -1061,10 +1077,14 @@ function Datasets({ go }: { go: (p: string) => void }) {
           ))}
         </div>
       )}
+      {!list.loading && !!list.items.length && !visible.length && <p className="notice">Không có phiên bản phù hợp trong các bản ghi đã tải.{list.cursor ? " Bấm Tải thêm để xem các bản ghi cũ hơn." : ""}</p>}
       <Pagination cursor={list.cursor} more={list.more} />
       {selected && (
         <Modal title={selected.name} close={() => setSelected(null)}>
           <div className="modal-body">
+            <p>{selected.source_id || selected.prepared ? "Bản xử lý" : "Bản gốc"} · {selected.dataset_id}</p>
+            {selected.source_id && <p>Nguồn: {selected.source_id}</p>}
+            {selected.error && <ErrorBox message={selected.error} />}
             {selected.profile ? (
               <>
                 {selected.profile.format === "image-zip" ? <>
@@ -1074,6 +1094,7 @@ function Datasets({ go }: { go: (p: string) => void }) {
                 </> : <><ProfileSummary profile={selected.profile} /><PreviewTable profile={selected.profile} /></>}
                 <div className="modal-actions">
                   <Button
+                    disabled={selected.status !== "READY"}
                     onClick={() =>
                       go("/app/new?dataset=" + selected.dataset_id)
                     }
@@ -1083,7 +1104,7 @@ function Datasets({ go }: { go: (p: string) => void }) {
                 </div>
               </>
             ) : (
-              <p>Tải lên chưa hoàn tất. Hãy tải tệp lên lại.</p>
+              <p>{selected.status === "PROCESSING" ? "Dữ liệu đang được xử lý. Đóng cửa sổ và bấm Làm mới để kiểm tra tiến trình." : "Dữ liệu chưa sẵn sàng. Hãy kiểm tra trạng thái hoặc tải tệp lên lại."}</p>
             )}
           </div>
         </Modal>

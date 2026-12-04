@@ -217,6 +217,7 @@ export type Dataset = {
   task?: string;
   id: string;
   dataset_id: string;
+  source_id?: string;
   name: string;
   status: string;
   profile?: Profile;
