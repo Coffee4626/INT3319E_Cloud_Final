@@ -435,7 +435,9 @@ export function Architecture({
   live = false,
   pending,
   instance,
+  onStageChange,
 }: {
+  onStageChange?: (stage: number) => void;
   pending?: number;
   instance?: string;
   taskId?: TaskId;
@@ -444,7 +446,7 @@ export function Architecture({
   compact?: boolean;
   live?: boolean;
 }) {
-  const [selected, setSelected] = useState("");
+  const [inspected, setInspected] = useState("");
   const task = taskById(taskId);
   const nodes = [
     { name: "S3 · dữ liệu", icon: Database, info: task.input },
@@ -469,6 +471,9 @@ export function Architecture({
       ? { name: "EC2 dự đoán", icon: Server, info: "Qua API + Lambda" }
       : { name: "Lambda dự đoán", icon: Zap, info: "API dự đoán" },
   ];
+  // The explorer uses one controlled selection for both stage pills and nodes.
+  // Live job diagrams keep their actual stage independent of inspected details.
+  const selected = onStageChange ? nodes[stage]?.name || "" : inspected;
   return (
     <div className={`st-architecture ${compact ? "compact" : ""}`}>
       <div className="st-section-bar">
@@ -483,8 +488,8 @@ export function Architecture({
             key={n.name}
             aria-pressed={selected === n.name}
             data-service={["storage", "compute", "queue", "compute", "storage", "inference"][i]}
-            className={`st-node ${i === stage ? "active" : ""} ${i < stage ? "done" : ""} ${selected === n.name ? "selected" : ""}`}
-            onClick={() => setSelected(selected === n.name ? "" : n.name)}
+            className={`st-node ${i === stage ? "active" : ""} ${i < stage ? "done" : ""} ${!onStageChange && selected === n.name ? "selected" : ""}`}
+            onClick={() => onStageChange ? onStageChange(i) : setInspected(selected === n.name ? "" : n.name)}
             title={`Xem ${n.name}`}
           >
             <span className="st-node-icon">
@@ -513,7 +518,7 @@ export function Architecture({
           <p>
             <strong>{selected}.</strong> {serviceDetails[selected]}
           </p>
-          <button aria-label="Đóng chi tiết" onClick={() => setSelected("")}>
+          <button aria-label="Đóng chi tiết" onClick={() => onStageChange ? onStageChange(-1) : setInspected("")}>
             ×
           </button>
         </div>

@@ -518,7 +518,7 @@ function Overview({ go }: { go: (p: string) => void }) {
 }
 function Infrastructure() {
   const [taskId, setTask] = useState<TaskId>("image-classification"),
-    [stage, setStage] = useState(0);
+    [stage, setStage] = useState(-1);
   const task = taskById(taskId);
   return (
     <>
@@ -563,7 +563,7 @@ function Infrastructure() {
           </button>
         ))}
       </div>
-      <Architecture taskId={task.id} stage={stage} />
+      <Architecture taskId={task.id} stage={stage} onStageChange={setStage} />
       <DataEvolution
         taskId={task.id}
         stage={stage < 2 ? stage : stage < 4 ? 1 : stage === 4 ? 2 : 3}
